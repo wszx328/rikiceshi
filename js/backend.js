@@ -5,9 +5,11 @@ const Backend = {
     chatTriggered: false,
     chatDismissed: false,
     inviteTimer: null,
+    chatTimers: new Set(),
     resultType: '',
 
     init(result) {
+        this.clearChatTimers();
         this.resultType = result.name;
         this.currentFile = null;
         this.openedFiles = 0;
@@ -17,6 +19,26 @@ const Backend = {
         this.bindEvents();
         this.startInviteTimer();
         Game.showScreen('screenBackend');
+    },
+
+    scheduleChat(callback, delay) {
+        const timerId = setTimeout(() => {
+            this.chatTimers.delete(timerId);
+            if (this.chatDismissed) return;
+            callback();
+        }, delay);
+        this.chatTimers.add(timerId);
+        return timerId;
+    },
+
+    clearChatTimers() {
+        this.chatTimers.forEach(timerId => clearTimeout(timerId));
+        this.chatTimers.clear();
+    },
+
+    dismissChat() {
+        this.chatDismissed = true;
+        this.clearChatTimers();
     },
 
     startInviteTimer() {
@@ -213,7 +235,7 @@ const Backend = {
             closeBtn.style.cssText = 'position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:#c9a0dc; font-size:16px; cursor:pointer;';
             closeBtn.addEventListener('click', () => {
                 chatDiv.style.display = 'none';
-                this.chatDismissed = true;
+                this.dismissChat();
             });
             header.style.position = 'relative';
             header.appendChild(closeBtn);
@@ -233,9 +255,9 @@ const Backend = {
                 chatMessages.appendChild(msgDiv);
                 chatMessages.scrollTop = chatMessages.scrollHeight;
                 index++;
-                setTimeout(showMessage, 1500);
+                this.scheduleChat(showMessage, 1500);
             } else {
-                setTimeout(() => {
+                this.scheduleChat(() => {
                     this.showBranchOptions();
                 }, 1000);
             }
@@ -261,11 +283,11 @@ const Backend = {
 
         if (category === 'high') {
             this.addChatBubble('对了，你测出的结果，风味很特别。');
-            setTimeout(() => {
+            this.scheduleChat(() => {
                 this.addChatBubble('我刚好有家酒店，最近有空房。环境很安静，适合想事情。');
-                setTimeout(() => {
+                this.scheduleChat(() => {
                     this.addChatBubble('要是感兴趣，可以来住几天。我在大堂等你。');
-                    setTimeout(() => {
+                    this.scheduleChat(() => {
                         const btnDiv = document.createElement('div');
                         btnDiv.className = 'chat-options';
                         btnDiv.innerHTML = `
@@ -281,20 +303,20 @@ const Backend = {
             }, 1000);
         } else if (category === 'low') {
             this.addChatBubble('不过你性子太淡了，不太适合我那边的环境。');
-            setTimeout(() => {
+            this.scheduleChat(() => {
                 this.addChatBubble('但挺难得的。保持这样就好。');
-                setTimeout(() => {
+                this.scheduleChat(() => {
                     this.addChatBubble('就当是个小彩蛋吧，别往外说。');
-                    setTimeout(() => {
+                    this.scheduleChat(() => {
                         this.exitBackend('normal');
                     }, 3000);
                 }, 1000);
             }, 1000);
         } else {
             this.addChatBubble('不过你性子太稳了，不太适合我那边的环境。');
-            setTimeout(() => {
+            this.scheduleChat(() => {
                 this.addChatBubble('就当是个小彩蛋吧，别往外说。');
-                setTimeout(() => {
+                this.scheduleChat(() => {
                     this.exitBackend('normal');
                 }, 3000);
             }, 1000);
@@ -307,11 +329,11 @@ const Backend = {
         const optionsDiv = chatMessages.querySelector('.chat-options');
         if (optionsDiv) optionsDiv.remove();
         this.addChatBubble('地址很好找。');
-        setTimeout(() => {
+        this.scheduleChat(() => {
             this.addChatBubble('进门的时候，别信门口贴的所有规则。');
-            setTimeout(() => {
+            this.scheduleChat(() => {
                 this.addChatBubble('——大堂见。');
-                setTimeout(() => {
+                this.scheduleChat(() => {
                     this.exitBackend('accept');
                 }, 2000);
             }, 1500);
@@ -324,7 +346,7 @@ const Backend = {
         const optionsDiv = chatMessages.querySelector('.chat-options');
         if (optionsDiv) optionsDiv.remove();
         this.addChatBubble('挺明智的。祝你过得开心。');
-        setTimeout(() => {
+        this.scheduleChat(() => {
             this.exitBackend('reject');
         }, 3000);
     },
@@ -385,6 +407,7 @@ const Backend = {
 
     exitBackend(outcome) {
         if (this.inviteTimer) clearTimeout(this.inviteTimer);
+        this.clearChatTimers();
         Game.hideScreen('screenBackend');
 
         if (outcome === 'accept') {
@@ -417,6 +440,7 @@ const Backend = {
     bindEvents() {
         document.getElementById('btnBackendClose')?.addEventListener('click', () => {
             if (this.inviteTimer) clearTimeout(this.inviteTimer);
+            this.dismissChat();
             Game.hideScreen('screenBackend');
             Game.showScreen('screenResult');
         });
